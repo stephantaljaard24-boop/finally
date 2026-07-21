@@ -3,27 +3,31 @@ set -euo pipefail
 
 CONTAINER_NAME="finally_agents"
 IMAGE_NAME="finally_agents"
-VOLUME_NAME="finally-data-agents"
 PORT=8000
 
 cd "$(dirname "$0")/.."
+PROJECT_ROOT="$(pwd)"
+
+# Host directory bind-mounted to /app/db so db/finally.db is visible on the host
+DB_PATH="$PROJECT_ROOT/db"
+mkdir -p "$DB_PATH"
 
 # Build if image doesn't exist or --build flag passed
-if [[ "${1:-}" == "--build" ]] || ! docker image inspect "$IMAGE_NAME" &>/dev/null; then
-    echo "Building Docker image..."
-    docker build -t "$IMAGE_NAME" .
+if [[ "${1:-}" == "--build" ]] || ! podman image inspect "$IMAGE_NAME" &>/dev/null; then
+    echo "Building Podman image..."
+    podman build -t "$IMAGE_NAME" .
 fi
 
 # Stop existing container if running
-if docker ps -q -f name="$CONTAINER_NAME" | grep -q .; then
+if podman ps -q -f name="$CONTAINER_NAME" | grep -q .; then
     echo "Stopping existing container..."
-    docker stop "$CONTAINER_NAME" >/dev/null
-    docker rm "$CONTAINER_NAME" >/dev/null
+    podman stop "$CONTAINER_NAME" >/dev/null
+    podman rm "$CONTAINER_NAME" >/dev/null
 fi
 
 # Remove stopped container with same name
-if docker ps -aq -f name="$CONTAINER_NAME" | grep -q .; then
-    docker rm "$CONTAINER_NAME" >/dev/null
+if podman ps -aq -f name="$CONTAINER_NAME" | grep -q .; then
+    podman rm "$CONTAINER_NAME" >/dev/null
 fi
 
 # Check for .env file
@@ -33,10 +37,10 @@ if [[ -f .env ]]; then
 fi
 
 echo "Starting FinAlly..."
-docker run -d \
+podman run -d \
     --name "$CONTAINER_NAME" \
     -p "$PORT:8000" \
-    -v "$VOLUME_NAME:/app/db" \
+    -v "$DB_PATH:/app/db" \
     $ENV_FILE_ARG \
     "$IMAGE_NAME"
 
