@@ -20,3 +20,19 @@ class TestChat:
         assert messages[0]["role"] == "user"
         assert messages[0]["content"] == "Hello"
         assert messages[1]["role"] == "assistant"
+
+
+class TestChatMockModeNoApiKey:
+    """LLM_MOCK=true must be a full escape hatch: chat works with no API key."""
+
+    async def test_mock_chat_works_without_openrouter_key(self, client, monkeypatch):
+        monkeypatch.setenv("LLM_MOCK", "true")
+        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+
+        resp = await client.post("/api/chat", json={"message": "buy 5 AAPL"})
+        assert resp.status_code == 200
+        data = resp.json()
+        # A genuine mock response (not the caught-exception fallback) executes the trade.
+        assert len(data["trades"]) == 1
+        assert data["trades"][0]["status"] == "executed"
+        assert data["trades"][0]["ticker"] == "AAPL"

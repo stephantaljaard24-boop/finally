@@ -4,7 +4,13 @@ import uuid
 from datetime import datetime, timezone
 
 from .connection import get_connection
-from .schema import DEFAULT_USER_ID
+from .schema import (
+    CASH_PRECISION,
+    DEFAULT_USER_ID,
+    PRICE_PRECISION,
+    QUANTITY_EPSILON,
+    QUANTITY_PRECISION,
+)
 
 
 def _now() -> str:
@@ -33,6 +39,7 @@ async def get_cash_balance(user_id: str = DEFAULT_USER_ID) -> float:
 
 async def update_cash_balance(amount: float, user_id: str = DEFAULT_USER_ID) -> float:
     """Set the user's cash balance to the given amount. Returns the new balance."""
+    amount = round(amount, CASH_PRECISION)
     db = await get_connection()
     try:
         await db.execute(
@@ -128,9 +135,28 @@ async def get_position(ticker: str, user_id: str = DEFAULT_USER_ID) -> dict | No
 async def upsert_position(
     ticker: str, quantity: float, avg_cost: float, user_id: str = DEFAULT_USER_ID
 ) -> dict:
-    """Create or update a position. Returns the position dict."""
+    """Create or update a position.
+
+    Quantity and avg_cost are rounded to fixed precision so repeated fractional
+    trades don't accumulate float drift. If the rounded quantity is within
+    QUANTITY_EPSILON of zero, the position is deleted instead of stored, keeping
+    the invariant that no position ever lingers at ~zero shares.
+    """
     ticker = ticker.upper()
+    quantity = round(quantity, QUANTITY_PRECISION)
+    avg_cost = round(avg_cost, PRICE_PRECISION)
     now = _now()
+
+    if abs(quantity) < QUANTITY_EPSILON:
+        await delete_position(ticker, user_id)
+        return {
+            "id": None,
+            "ticker": ticker,
+            "quantity": 0.0,
+            "avg_cost": avg_cost,
+            "updated_at": now,
+        }
+
     db = await get_connection()
     try:
         cursor = await db.execute(
@@ -186,6 +212,8 @@ async def insert_trade(
 ) -> dict:
     """Record a trade. Returns the trade dict."""
     ticker = ticker.upper()
+    quantity = round(quantity, QUANTITY_PRECISION)
+    price = round(price, PRICE_PRECISION)
     trade = {
         "id": _uuid(),
         "user_id": user_id,

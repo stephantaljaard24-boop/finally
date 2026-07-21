@@ -125,6 +125,52 @@ class TestExecuteTrade:
         assert pos["avg_cost"] == 190.50
 
 
+class TestFractionalPrecision:
+    async def test_sell_fractional_to_exactly_zero_removes_position(self, client, test_db):
+        # Hold a fractional quantity built from parts that sum with float error.
+        await upsert_position("AAPL", 0.1 + 0.2, 180.0)  # 0.30000000000000004
+        resp = await client.post(
+            "/api/portfolio/trade",
+            json={"ticker": "AAPL", "side": "sell", "quantity": 0.3},
+        )
+        assert resp.status_code == 200
+        portfolio = await client.get("/api/portfolio")
+        assert portfolio.json()["positions"] == []
+
+    async def test_repeated_buy_sell_cycles_leave_no_phantom(self, client, test_db):
+        # Many small fractional buys then sells of the same total should end flat,
+        # with no lingering phantom position from float residue.
+        for _ in range(20):
+            await client.post(
+                "/api/portfolio/trade",
+                json={"ticker": "AAPL", "side": "buy", "quantity": 0.1},
+            )
+        for _ in range(20):
+            await client.post(
+                "/api/portfolio/trade",
+                json={"ticker": "AAPL", "side": "sell", "quantity": 0.1},
+            )
+        portfolio = await client.get("/api/portfolio")
+        assert portfolio.json()["positions"] == []
+
+    async def test_can_sell_all_remaining_after_fractional_cycles(self, client, test_db):
+        # After buys that accumulate float drift, selling the full held amount
+        # must not be rejected as "insufficient shares".
+        for _ in range(7):
+            await client.post(
+                "/api/portfolio/trade",
+                json={"ticker": "AAPL", "side": "buy", "quantity": 0.1},
+            )
+        held = (await client.get("/api/portfolio")).json()["positions"][0]["quantity"]
+        resp = await client.post(
+            "/api/portfolio/trade",
+            json={"ticker": "AAPL", "side": "sell", "quantity": held},
+        )
+        assert resp.status_code == 200
+        portfolio = await client.get("/api/portfolio")
+        assert portfolio.json()["positions"] == []
+
+
 class TestPortfolioHistory:
     async def test_history_empty(self, client):
         resp = await client.get("/api/portfolio/history")

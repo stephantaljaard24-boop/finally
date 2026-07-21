@@ -391,15 +391,15 @@ Stage 2: Python 3.12 slim
 
 FastAPI serves the static frontend files and all API routes on port 8000.
 
-### Docker Volume
+### Database Volume
 
-The SQLite database persists via a named Docker volume:
+The SQLite database persists via a bind mount of the repository's top-level `db/` directory:
 
 ```bash
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+podman run -v "$(pwd)/db:/app/db" -p 8000:8000 --env-file .env finally
 ```
 
-The `db/` directory in the project root maps to `/app/db` in the container. The backend writes `finally.db` to this path.
+The `db/` directory in the project root maps to `/app/db` in the container. The backend writes `finally.db` to this path, so the database file is directly visible and inspectable on the host and persists across container restarts. (Podman is the primary engine; the Docker CLI is drop-in compatible — substitute `docker` for `podman`.)
 
 ### Start/Stop Scripts
 

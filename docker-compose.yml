@@ -1,12 +1,13 @@
+# Optional convenience wrapper. Works with `podman compose` / `podman-compose`
+# (podman is the primary supported engine) and also with `docker compose`.
+# The per-OS scripts in scripts/ are the primary supported launch path.
 services:
   finally:
     build: .
     ports:
       - "8000:8000"
     volumes:
-      - finally-data:/app/db
+      # Bind mount: db/finally.db lives in the repo's db/ directory on the host
+      - ./db:/app/db
     env_file:
       - .env
-
-volumes:
-  finally-data:

@@ -146,6 +146,36 @@ class TestPositions:
         deleted = await delete_position("ZZZZ")
         assert deleted is False
 
+    async def test_upsert_zero_quantity_deletes_position(self):
+        await upsert_position("AAPL", 10, 150.0)
+        result = await upsert_position("AAPL", 0, 150.0)
+        assert result["quantity"] == 0.0
+        assert await get_position("AAPL") is None
+
+    async def test_upsert_epsilon_residue_deletes_position(self):
+        # A tiny float residue left after a full sell must not linger.
+        await upsert_position("AAPL", 10, 150.0)
+        await upsert_position("AAPL", 1e-12, 150.0)
+        assert await get_position("AAPL") is None
+        assert await get_positions() == []
+
+    async def test_upsert_rounds_quantity(self):
+        pos = await upsert_position("AAPL", 0.1 + 0.2, 150.0)  # 0.30000000000000004
+        assert pos["quantity"] == 0.3
+        stored = await get_position("AAPL")
+        assert stored["quantity"] == 0.3
+
+    async def test_upsert_keeps_small_legitimate_quantity(self):
+        # Above epsilon but small — this is a real holding, keep it.
+        pos = await upsert_position("AAPL", 0.001, 150.0)
+        assert pos["quantity"] == 0.001
+        assert await get_position("AAPL") is not None
+
+    async def test_update_cash_balance_rounds_to_cents(self):
+        new_balance = await update_cash_balance(100.123456)
+        assert new_balance == 100.12
+        assert await get_cash_balance() == 100.12
+
 
 class TestTrades:
     async def test_insert_trade(self):

@@ -15,7 +15,7 @@ Built entirely by coding agents as a capstone project for an agentic AI coding c
 
 ## Architecture
 
-Single Docker container serving everything on port 8000:
+Single container (Podman) serving everything on port 8000:
 
 - **Frontend**: Next.js (static export) with TypeScript and Tailwind CSS
 - **Backend**: FastAPI (Python/uv) with SSE streaming
@@ -25,23 +25,48 @@ Single Docker container serving everything on port 8000:
 
 ## Quick Start
 
+The project ships with Podman as the primary container engine.
+
+### Using the start/stop scripts (recommended)
+
 ```bash
 # Clone and configure
 cp .env.example .env
 # Add your OPENROUTER_API_KEY to .env
 
-# Run with Docker
-docker build -t finally .
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+# macOS / Linux
+scripts/start_mac.sh      # build (first run) + start; add --build to force a rebuild
+scripts/stop_mac.sh       # stop and remove the container (data in ./db persists)
+```
+
+```powershell
+# Windows (PowerShell)
+scripts\start_windows.ps1  # build (first run) + start; add --build to force a rebuild
+scripts\stop_windows.ps1   # stop and remove the container (data in ./db persists)
+```
+
+Then open http://localhost:8000
+
+### Manual Podman commands
+
+```bash
+podman build -t finally .
+podman run -d --name finally -v "$(pwd)/db:/app/db" -p 8000:8000 --env-file .env finally
 
 # Open http://localhost:8000
 ```
+
+The SQLite database is written to `./db/finally.db` on the host via a bind mount, so it
+persists across container restarts and is inspectable directly.
+
+> The Docker CLI is drop-in compatible: swap `podman` for `docker` in any command above,
+> or use `docker compose up` / `podman compose up` with the optional `docker-compose.yml`.
 
 ## Environment Variables
 
 | Variable | Required | Description |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
+| `OPENROUTER_API_KEY` | Only if `LLM_MOCK` ≠ `true` | OpenRouter API key for AI chat; not needed in mock mode |
 | `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
 | `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
 

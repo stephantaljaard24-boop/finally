@@ -5,12 +5,18 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.db import get_cash_balance, get_positions, get_watchlist, init_db, insert_snapshot
 from app.market import PriceCache, create_market_data_source, create_stream_router
 from app.routes import chat, portfolio, watchlist
+
+# Load the project-root .env so bare local runs (uv run uvicorn ...) get env vars.
+# Docker/Podman runs pass --env-file and are unaffected. override=False keeps any
+# vars already set in the real environment (e.g. --env-file) authoritative.
+load_dotenv(Path(__file__).parent.parent.parent / ".env", override=False)
 
 logger = logging.getLogger(__name__)
 

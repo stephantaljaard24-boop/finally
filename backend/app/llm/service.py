@@ -6,6 +6,7 @@ import os
 from litellm import completion
 
 from app.db import (
+    QUANTITY_EPSILON,
     add_to_watchlist,
     delete_position,
     get_cash_balance,
@@ -166,7 +167,7 @@ async def _execute_actions(
 
         else:  # sell
             existing = await get_position(ticker)
-            if not existing or existing["quantity"] < quantity:
+            if not existing or quantity > existing["quantity"] + QUANTITY_EPSILON:
                 held = existing["quantity"] if existing else 0
                 trade_results.append({
                     "ticker": ticker, "side": "sell",
@@ -177,7 +178,7 @@ async def _execute_actions(
             proceeds = current_price * quantity
             await update_cash_balance(cash + proceeds)
             remaining = existing["quantity"] - quantity
-            if remaining > 0:
+            if remaining > QUANTITY_EPSILON:
                 await upsert_position(ticker, remaining, existing["avg_cost"])
             else:
                 await delete_position(ticker)

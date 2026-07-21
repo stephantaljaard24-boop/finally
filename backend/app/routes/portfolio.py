@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.db import (
+    QUANTITY_EPSILON,
     delete_position,
     get_cash_balance,
     get_portfolio_history,
@@ -108,7 +109,7 @@ async def execute_trade(trade: TradeRequest, request: Request):
 
     else:  # sell
         existing = await get_position(ticker)
-        if not existing or existing["quantity"] < quantity:
+        if not existing or quantity > existing["quantity"] + QUANTITY_EPSILON:
             held = existing["quantity"] if existing else 0
             raise HTTPException(
                 status_code=400,
@@ -119,7 +120,8 @@ async def execute_trade(trade: TradeRequest, request: Request):
         await update_cash_balance(cash + proceeds)
 
         remaining = existing["quantity"] - quantity
-        if remaining > 0:
+        if remaining > QUANTITY_EPSILON:
+            # upsert_position deletes automatically if this rounds to ~zero
             await upsert_position(ticker, remaining, existing["avg_cost"])
         else:
             await delete_position(ticker)

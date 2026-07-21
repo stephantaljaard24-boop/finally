@@ -25,7 +25,7 @@ COPY backend/ ./
 # Copy frontend static build output
 COPY --from=frontend-build /app/frontend/out ./static/
 
-# Create db directory for SQLite volume mount
+# Create db directory; host ./db is bind-mounted here at runtime for SQLite persistence
 RUN mkdir -p /app/db
 
 EXPOSE 8000

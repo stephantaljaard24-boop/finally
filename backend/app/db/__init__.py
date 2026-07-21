@@ -43,7 +43,12 @@ from .repository import (
     update_cash_balance,
     upsert_position,
 )
-from .schema import DEFAULT_CASH_BALANCE, DEFAULT_TICKERS, DEFAULT_USER_ID
+from .schema import (
+    DEFAULT_CASH_BALANCE,
+    DEFAULT_TICKERS,
+    DEFAULT_USER_ID,
+    QUANTITY_EPSILON,
+)
 
 __all__ = [
     "init_db",
@@ -66,4 +71,5 @@ __all__ = [
     "DEFAULT_USER_ID",
     "DEFAULT_TICKERS",
     "DEFAULT_CASH_BALANCE",
+    "QUANTITY_EPSILON",
 ]
